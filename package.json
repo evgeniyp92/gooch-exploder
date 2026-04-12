@@ -1,0 +1,17 @@
+{
+  "name": "gooch-exploder",
+  "version": "1.0.0",
+  "description": "",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "dev": "bun run --watch src/index.ts"
+  },
+  "dependencies": {
+    "discord.js": "^14.26.2"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.2"
+  },
+  "private": true
+}
