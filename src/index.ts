@@ -7,6 +7,7 @@ import {
   EmbedBuilder,
   MessageFlags,
   ChannelType,
+  TextChannel,
   type Message,
   type ChatInputCommandInteraction,
 } from "discord.js";
@@ -98,6 +99,50 @@ const commands = [
         .addChannelTypes(ChannelType.GuildText)
         .setRequired(true),
     ),
+
+  // /logset configures where ban event embeds get posted.
+  new SlashCommandBuilder()
+    .setName("logset")
+    .setDescription("Set the log channel for ban events")
+    .addChannelOption((option) =>
+      option
+        .setName("channel")
+        .setDescription("The channel to log ban events to")
+        .addChannelTypes(ChannelType.GuildText)
+        .setRequired(true),
+    ),
+
+  // /allowed adds a user to the safe list so they can post in the honeypot without being banned.
+  new SlashCommandBuilder()
+    .setName("allowed")
+    .setDescription("Add a user to the safe list")
+    .addUserOption((option) =>
+      option
+        .setName("user")
+        .setDescription("The user to allow")
+        .setRequired(true),
+    ),
+
+  // /unallowed removes a user from the safe list.
+  new SlashCommandBuilder()
+    .setName("unallowed")
+    .setDescription("Remove a user from the safe list")
+    .addUserOption((option) =>
+      option
+        .setName("user")
+        .setDescription("The user to remove from the safe list")
+        .setRequired(true),
+    ),
+
+  // /watch enables honeypot monitoring for this guild.
+  new SlashCommandBuilder()
+    .setName("watch")
+    .setDescription("Start monitoring the honeypot channel"),
+
+  // /unwatch disables honeypot monitoring for this guild.
+  new SlashCommandBuilder()
+    .setName("unwatch")
+    .setDescription("Stop monitoring the honeypot channel"),
 ];
 
 // ─── Command Registration ───────────────────────────────────────────────────
@@ -159,6 +204,21 @@ client.on("interactionCreate", async (interaction) => {
       case "room":
         await handleRoom(interaction);
         break;
+      case "logset":
+        await handleLogset(interaction);
+        break;
+      case "allowed":
+        await handleAllowed(interaction);
+        break;
+      case "unallowed":
+        await handleUnallowed(interaction);
+        break;
+      case "watch":
+        await handleWatch(interaction);
+        break;
+      case "unwatch":
+        await handleUnwatch(interaction);
+        break;
     }
   } catch (error) {
     console.error("Failed to handle interaction:", error);
@@ -207,6 +267,136 @@ async function handleRoom(interaction: ChatInputCommandInteraction) {
   });
 }
 
+/**
+ * Sets the log channel where ban event embeds will be posted.
+ * This gives admins visibility into honeypot activity without watching the console.
+ */
+async function handleLogset(interaction: ChatInputCommandInteraction) {
+  const channel = interaction.options.getChannel("channel", true);
+  const config = await loadConfig();
+  const guildConfig = getGuildConfig(config, interaction.guildId!);
+
+  guildConfig.logChannelId = channel.id;
+  await saveConfig(config);
+
+  await interaction.reply({
+    content: `Log channel set to <#${channel.id}>.`,
+    flags: MessageFlags.Ephemeral,
+  });
+}
+
+/**
+ * Adds a user to the allowed list. Allowed users can post in the honeypot
+ * channel without being banned — useful for admins testing the channel.
+ */
+async function handleAllowed(interaction: ChatInputCommandInteraction) {
+  const user = interaction.options.getUser("user", true);
+  const config = await loadConfig();
+  const guildConfig = getGuildConfig(config, interaction.guildId!);
+
+  // Prevent duplicate entries in the allowed list
+  if (guildConfig.allowedUserIds.includes(user.id)) {
+    await interaction.reply({
+      content: `${user} is already on the allowed list.`,
+      flags: MessageFlags.Ephemeral,
+    });
+    return;
+  }
+
+  guildConfig.allowedUserIds.push(user.id);
+  await saveConfig(config);
+
+  await interaction.reply({
+    content: `${user} has been added to the allowed list.`,
+    flags: MessageFlags.Ephemeral,
+  });
+}
+
+/**
+ * Removes a user from the allowed list. They will be subject to
+ * honeypot banning again if they post in the monitored channel.
+ */
+async function handleUnallowed(interaction: ChatInputCommandInteraction) {
+  const user = interaction.options.getUser("user", true);
+  const config = await loadConfig();
+  const guildConfig = getGuildConfig(config, interaction.guildId!);
+
+  const index = guildConfig.allowedUserIds.indexOf(user.id);
+  if (index === -1) {
+    await interaction.reply({
+      content: `${user} is not on the allowed list.`,
+      flags: MessageFlags.Ephemeral,
+    });
+    return;
+  }
+
+  guildConfig.allowedUserIds.splice(index, 1);
+  await saveConfig(config);
+
+  await interaction.reply({
+    content: `${user} has been removed from the allowed list.`,
+    flags: MessageFlags.Ephemeral,
+  });
+}
+
+/**
+ * Enables honeypot monitoring. The bot will start banning users who post
+ * in the honeypot channel. Requires a honeypot channel to be set first.
+ */
+async function handleWatch(interaction: ChatInputCommandInteraction) {
+  const config = await loadConfig();
+  const guildConfig = getGuildConfig(config, interaction.guildId!);
+
+  if (!guildConfig.honeypotChannelId) {
+    await interaction.reply({
+      content: "No honeypot channel set. Use `/room` first.",
+      flags: MessageFlags.Ephemeral,
+    });
+    return;
+  }
+
+  if (guildConfig.watching) {
+    await interaction.reply({
+      content: "Already watching the honeypot channel.",
+      flags: MessageFlags.Ephemeral,
+    });
+    return;
+  }
+
+  guildConfig.watching = true;
+  await saveConfig(config);
+
+  await interaction.reply({
+    content: `Now watching <#${guildConfig.honeypotChannelId}>.`,
+    flags: MessageFlags.Ephemeral,
+  });
+}
+
+/**
+ * Disables honeypot monitoring. Messages in the honeypot channel will
+ * no longer trigger bans until /watch is used again.
+ */
+async function handleUnwatch(interaction: ChatInputCommandInteraction) {
+  const config = await loadConfig();
+  const guildConfig = getGuildConfig(config, interaction.guildId!);
+
+  if (!guildConfig.watching) {
+    await interaction.reply({
+      content: "Not currently watching.",
+      flags: MessageFlags.Ephemeral,
+    });
+    return;
+  }
+
+  guildConfig.watching = false;
+  await saveConfig(config);
+
+  await interaction.reply({
+    content: "Stopped watching the honeypot channel.",
+    flags: MessageFlags.Ephemeral,
+  });
+}
+
 // ─── Event: Honeypot Message Handler ────────────────────────────────────────
 
 /**
@@ -241,6 +431,10 @@ client.on("messageCreate", async (message: Message) => {
 
   // ─── HONEYPOT TRIGGERED ───────────────────────────────────────────
   try {
+    // Capture message content before deletion for the log embed
+    const messageContent = message.content || "(no text content)";
+    const author = message.author;
+
     // Ban the user with a reason for the audit log
     // TODO: Re-enable once testing is complete
     // await message.member!.ban({ reason: "Honeypot triggered — suspected spammer" });
@@ -249,8 +443,31 @@ client.on("messageCreate", async (message: Message) => {
     await message.delete();
 
     console.log(
-      `Banned ${message.author.tag} (${message.author.id}) in ${message.guild.name} — honeypot triggered`,
+      `Banned ${author.tag} (${author.id}) in ${message.guild.name} — honeypot triggered`,
     );
+
+    // Send a log embed to the configured log channel (if set).
+    // This runs after the ban so a logging failure doesn't prevent the ban.
+    if (guildConfig.logChannelId) {
+      const logChannel = message.guild.channels.cache.get(
+        guildConfig.logChannelId,
+      );
+
+      if (logChannel instanceof TextChannel) {
+        const logEmbed = new EmbedBuilder()
+          .setTitle(`${author.tag} posted in the wrong place and got his gooch exploded, what a hero!`)
+          .setColor(0xff0000)
+          .addFields(
+            { name: "User", value: `${author} (${author.tag})`, inline: true },
+            { name: "User ID", value: author.id, inline: true },
+            { name: "Channel", value: `<#${message.channelId}>`, inline: true },
+            { name: "Message", value: messageContent },
+          )
+          .setTimestamp();
+
+        await logChannel.send({ embeds: [logEmbed] });
+      }
+    }
   } catch (error) {
     console.error(`Failed to ban ${message.author.tag}:`, error);
   }
