@@ -4,6 +4,7 @@ import {
   loadConfig,
   saveConfig,
   getGuildConfig,
+  invalidateConfigCache,
   type Config,
 } from "../config.js";
 
@@ -23,8 +24,15 @@ vi.stubGlobal("Bun", {
   write: mockWrite,
 });
 
+// Mock node:fs/promises used by saveConfig (rename) and ensureConfigFile (mkdir)
+vi.mock("node:fs/promises", () => ({
+  rename: vi.fn(async () => {}),
+  mkdir: vi.fn(async () => {}),
+}));
+
 beforeEach(() => {
   vi.clearAllMocks();
+  invalidateConfigCache();
 });
 
 // ─── ensureConfigFile ───────────────────────────────────────────────────────
@@ -36,7 +44,7 @@ describe("ensureConfigFile", () => {
     await ensureConfigFile();
 
     expect(mockWrite).toHaveBeenCalledWith(
-      "./config.json",
+      "./data/config.json",
       JSON.stringify({}, null, 2),
     );
   });
@@ -76,7 +84,8 @@ describe("loadConfig", () => {
 // ─── saveConfig ─────────────────────────────────────────────────────────────
 
 describe("saveConfig", () => {
-  it("writes formatted JSON to config.json", async () => {
+  it("writes to temp file and renames atomically", async () => {
+    const { rename } = await import("node:fs/promises");
     const config: Config = {
       "guild1": {
         honeypotChannelId: "ch1",
@@ -89,8 +98,12 @@ describe("saveConfig", () => {
     await saveConfig(config);
 
     expect(mockWrite).toHaveBeenCalledWith(
-      "./config.json",
+      "./data/config.json.tmp",
       JSON.stringify(config, null, 2),
+    );
+    expect(rename).toHaveBeenCalledWith(
+      "./data/config.json.tmp",
+      "./data/config.json",
     );
   });
 
@@ -98,7 +111,7 @@ describe("saveConfig", () => {
     await saveConfig({});
 
     expect(mockWrite).toHaveBeenCalledWith(
-      "./config.json",
+      "./data/config.json.tmp",
       JSON.stringify({}, null, 2),
     );
   });
