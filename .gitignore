@@ -13,3 +13,4 @@ yarn-error.log*
 .DS_Store
 config.json
 coverage/
+/docs/security-findings.md

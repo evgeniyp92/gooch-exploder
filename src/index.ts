@@ -15,25 +15,32 @@ import { handleMessage } from "./handlers/messageCreate.js";
 // Environment variables loaded automatically by Bun from .env
 const token = process.env.DISCORD_TOKEN!;
 const clientId = process.env.CLIENT_ID!;
-// Guild ID is used for guild-scoped command registration during development.
-// Guild-scoped commands propagate instantly, unlike global commands which take up to 1 hour.
-const guildId = process.env.GUILD_ID!;
+// Guild ID is optional — when set, commands register guild-scoped (instant propagation,
+// useful for development). When absent, commands register globally (up to 1 hour cache,
+// required for production multi-guild use).
+const guildId = process.env.GUILD_ID;
 
 // ─── Command Registration ───────────────────────────────────────────────────
 
 /**
- * Registers all slash commands with Discord's API for a specific guild.
+ * Registers all slash commands with Discord's API. Uses guild-scoped registration
+ * when GUILD_ID is set (dev mode) or global registration when it's not (production).
  * Uses the REST client directly rather than the gateway client, because
  * command registration is an HTTP operation, not a WebSocket one.
  */
 async function registerCommands() {
   const rest = new REST().setToken(token);
-  // PUT replaces all existing guild commands with this set, ensuring
+  const body = commands.map((c) => c.toJSON());
+
+  // PUT replaces all existing commands with this set, ensuring
   // removed commands get cleaned up and new ones get created.
-  await rest.put(Routes.applicationGuildCommands(clientId, guildId), {
-    body: commands.map((c) => c.toJSON()),
-  });
-  console.log("Slash commands registered.");
+  if (guildId) {
+    await rest.put(Routes.applicationGuildCommands(clientId, guildId), { body });
+    console.log(`Slash commands registered (guild: ${guildId}).`);
+  } else {
+    await rest.put(Routes.applicationCommands(clientId), { body });
+    console.log("Slash commands registered (global).");
+  }
 }
 
 // ─── Discord Client ─────────────────────────────────────────────────────────

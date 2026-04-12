@@ -82,7 +82,7 @@ describe("handleInteraction — /help", () => {
 
 describe("handleInteraction — /room", () => {
   it("sets honeypot channel and enables watching", async () => {
-    const guildConfig = { allowedUserIds: [], watching: false };
+    const guildConfig: Record<string, any> = { allowedUserIds: [], watching: false };
     const config = { "guild-123": guildConfig };
     mockLoadConfig.mockResolvedValue(config);
     mockGetGuildConfig.mockReturnValue(guildConfig);
@@ -117,7 +117,7 @@ describe("handleInteraction — /room", () => {
 
 describe("handleInteraction — /logset", () => {
   it("sets the log channel ID and saves config", async () => {
-    const guildConfig = { allowedUserIds: [], watching: false };
+    const guildConfig: Record<string, any> = { allowedUserIds: [], watching: false };
     const config = { "guild-123": guildConfig };
     mockLoadConfig.mockResolvedValue(config);
     mockGetGuildConfig.mockReturnValue(guildConfig);

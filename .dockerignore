@@ -1,0 +1,13 @@
+node_modules
+coverage
+.env
+.git
+.gitignore
+.idea
+.DS_Store
+config.json
+k8s
+docs
+*.md
+src/__tests__
+vitest.config.ts

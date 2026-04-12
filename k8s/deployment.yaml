@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gooch-exploder
+  labels:
+    app: gooch-exploder
+spec:
+  # Single replica — Discord bots should only have one active gateway connection
+  # per token. Running multiple replicas would cause duplicate event processing.
+  replicas: 1
+  strategy:
+    type: Recreate # Avoid two pods running simultaneously during rollouts
+  selector:
+    matchLabels:
+      app: gooch-exploder
+  template:
+    metadata:
+      labels:
+        app: gooch-exploder
+    spec:
+      containers:
+        - name: gooch-exploder
+          image: gooch-exploder:latest # Replace with your registry path
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 200m
+              memory: 256Mi
+          envFrom:
+            # Secrets injected via SealedSecret → Secret (see sealedsecret.yaml)
+            - secretRef:
+                name: gooch-exploder-secrets
+          volumeMounts:
+            # Mount the PVC at /app/data so config.json persists across restarts.
+            # CONFIG_PATH in config.ts points to ./config.json which resolves to
+            # /app/config.json — the PVC ensures this file survives pod recreation.
+            - name: config-storage
+              mountPath: /app/config.json
+              subPath: config.json
+      volumes:
+        - name: config-storage
+          persistentVolumeClaim:
+            claimName: gooch-exploder-config
