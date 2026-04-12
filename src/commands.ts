@@ -3,7 +3,7 @@
 // All slash commands are defined here as SlashCommandBuilder instances.
 // They get serialized to JSON and sent to the Discord API during registration.
 
-import { SlashCommandBuilder, ChannelType } from "discord.js";
+import { SlashCommandBuilder, ChannelType, PermissionFlagsBits } from "discord.js";
 
 export const commands = [
   new SlashCommandBuilder()
@@ -14,6 +14,7 @@ export const commands = [
   new SlashCommandBuilder()
     .setName("room")
     .setDescription("Set the honeypot channel")
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
     .addChannelOption((option) =>
       option
         .setName("channel")
@@ -26,6 +27,7 @@ export const commands = [
   new SlashCommandBuilder()
     .setName("logset")
     .setDescription("Set the log channel for ban events")
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
     .addChannelOption((option) =>
       option
         .setName("channel")
@@ -38,6 +40,7 @@ export const commands = [
   new SlashCommandBuilder()
     .setName("allowed")
     .setDescription("Add a user to the safe list")
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
     .addUserOption((option) =>
       option
         .setName("user")
@@ -49,6 +52,7 @@ export const commands = [
   new SlashCommandBuilder()
     .setName("unallowed")
     .setDescription("Remove a user from the safe list")
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
     .addUserOption((option) =>
       option
         .setName("user")
@@ -59,10 +63,12 @@ export const commands = [
   // /watch enables honeypot monitoring for this guild.
   new SlashCommandBuilder()
     .setName("watch")
-    .setDescription("Start monitoring the honeypot channel"),
+    .setDescription("Start monitoring the honeypot channel")
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
 
   // /unwatch disables honeypot monitoring for this guild.
   new SlashCommandBuilder()
     .setName("unwatch")
-    .setDescription("Stop monitoring the honeypot channel"),
+    .setDescription("Stop monitoring the honeypot channel")
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
 ];

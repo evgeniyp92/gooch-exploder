@@ -1,0 +1,26 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: gooch-exploder
+  labels:
+    app: gooch-exploder
+spec:
+  podSelector:
+    matchLabels:
+      app: gooch-exploder
+  policyTypes:
+    - Ingress
+    - Egress
+  # No inbound traffic needed — the bot only makes outbound connections
+  ingress: []
+  egress:
+    # Allow DNS resolution
+    - ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    # Allow HTTPS to Discord API and gateway
+    - ports:
+        - port: 443
+          protocol: TCP

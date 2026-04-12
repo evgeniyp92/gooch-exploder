@@ -13,8 +13,17 @@ import { handleInteraction } from "./handlers/interactionCreate.js";
 import { handleMessage } from "./handlers/messageCreate.js";
 
 // Environment variables loaded automatically by Bun from .env
-const token = process.env.DISCORD_TOKEN!;
-const clientId = process.env.CLIENT_ID!;
+const token = process.env.DISCORD_TOKEN;
+const clientId = process.env.CLIENT_ID;
+
+if (!token) {
+  console.error("DISCORD_TOKEN environment variable is required");
+  process.exit(1);
+}
+if (!clientId) {
+  console.error("CLIENT_ID environment variable is required");
+  process.exit(1);
+}
 // Guild ID is optional — when set, commands register guild-scoped (instant propagation,
 // useful for development). When absent, commands register globally (up to 1 hour cache,
 // required for production multi-guild use).

@@ -20,7 +20,16 @@ spec:
     spec:
       containers:
         - name: gooch-exploder
-          image: gooch-exploder:latest # Replace with your registry path
+          image: gooch-exploder:v1.0.0 # Pin to specific version; update via CI/CD
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
           resources:
             requests:
               cpu: 50m
@@ -33,13 +42,26 @@ spec:
             - secretRef:
                 name: gooch-exploder-secrets
           volumeMounts:
-            # Mount the PVC at /app/data so config.json persists across restarts.
-            # CONFIG_PATH in config.ts points to ./config.json which resolves to
-            # /app/config.json — the PVC ensures this file survives pod recreation.
+            # Mount the PVC as a directory so atomic write-rename works (both files
+            # must be on the same filesystem). CONFIG_PATH in config.ts points to
+            # ./data/config.json which resolves to /app/data/config.json.
             - name: config-storage
-              mountPath: /app/config.json
-              subPath: config.json
+              mountPath: /app/data
+            - name: tmp
+              mountPath: /tmp
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "kill -0 1"]
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "kill -0 1"]
+            initialDelaySeconds: 5
+            periodSeconds: 10
       volumes:
         - name: config-storage
           persistentVolumeClaim:
             claimName: gooch-exploder-config
+        - name: tmp
+          emptyDir: {}

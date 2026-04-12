@@ -102,11 +102,14 @@ kubectl apply -f k8s/pvc.yaml
 # 2. Create the sealed secret (encrypt your values first — see k8s/sealedsecret.yaml for instructions)
 kubectl apply -f k8s/sealedsecret.yaml
 
-# 3. Deploy the bot
+# 3. Apply the network policy (restricts egress to DNS + HTTPS only)
+kubectl apply -f k8s/networkpolicy.yaml
+
+# 4. Deploy the bot
 kubectl apply -f k8s/deployment.yaml
 ```
 
-The deployment uses a `Recreate` strategy (not rolling update) because Discord bots should only have one active gateway connection per token. The PVC ensures `config.json` survives pod restarts.
+The deployment uses a `Recreate` strategy (not rolling update) because Discord bots should only have one active gateway connection per token. The PVC ensures `data/config.json` survives pod restarts. The image tag in `deployment.yaml` is pinned to `v1.0.0` — update it to match your build version.
 
 To seal your secrets:
 
@@ -119,7 +122,7 @@ kubectl create secret generic gooch-exploder-secrets --dry-run=client -o yaml \
 
 ## Multi-Server Support
 
-The bot works in multiple Discord servers simultaneously. Each server's configuration (honeypot channel, log channel, allowed users, watch state) is stored independently in `config.json`, keyed by guild ID:
+The bot works in multiple Discord servers simultaneously. Each server's configuration (honeypot channel, log channel, allowed users, watch state) is stored independently in `data/config.json`, keyed by guild ID:
 
 ```json
 {
@@ -140,7 +143,7 @@ The bot works in multiple Discord servers simultaneously. Each server's configur
 There's nothing to configure for this — each server admin runs `/room`, `/logset`, etc. in their own server and the bot tracks it automatically. Just make sure:
 
 1. **Omit `GUILD_ID`** from your environment so slash commands register globally (required for multi-server use)
-2. **Persist `config.json`** across restarts — in Kubernetes this means mounting the PVC (see above); locally the file lives in the project root
+2. **Persist `data/config.json`** across restarts — in Kubernetes this means mounting the PVC (see above); locally the file lives in the `data/` directory
 
 ## Slash Commands
 
@@ -154,7 +157,7 @@ There's nothing to configure for this — each server admin runs `/room`, `/logs
 | `/unwatch` | Stop monitoring the honeypot channel |
 | `/help` | Show all available commands |
 
-All command responses are ephemeral (only visible to the user who ran them).
+All commands except `/help` require **Manage Server** permission. Command responses are ephemeral (only visible to the user who ran them).
 
 ## Project Structure
 
@@ -169,6 +172,7 @@ src/
   __tests__/                        # Test suite (vitest)
 k8s/
   deployment.yaml                   # Kubernetes Deployment
+  networkpolicy.yaml                # NetworkPolicy (DNS + HTTPS egress only)
   pvc.yaml                          # PersistentVolumeClaim for config.json
   sealedsecret.yaml                 # SealedSecret template
 Dockerfile                          # Multi-stage Bun build

@@ -6,14 +6,34 @@
 import {
   EmbedBuilder,
   MessageFlags,
+  PermissionFlagsBits,
   type ChatInputCommandInteraction,
 } from "discord.js";
-import { loadConfig, saveConfig, getGuildConfig } from "../config.js";
+import { loadConfig, getGuildConfig, withConfig } from "../config.js";
+
+/**
+ * Checks that the invoking user has Manage Server permission.
+ * Returns false (and replies with an ephemeral denial) if they don't.
+ */
+async function requirePermissions(
+  interaction: ChatInputCommandInteraction,
+): Promise<boolean> {
+  if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
+    await interaction.reply({
+      content: "You need **Manage Server** permission to use this command.",
+      flags: MessageFlags.Ephemeral,
+    });
+    return false;
+  }
+  return true;
+}
 
 /**
  * Routes a slash command interaction to the appropriate handler.
- * Wrapped in try/catch because discord.js can throw 10062 "Unknown interaction"
- * if the interaction token expires (e.g. during hot reloads or race conditions).
+ * Wrapped in try/catch because discord.js can throw 10062 "Unknown
+ * interaction"
+ * if the interaction token expires (e.g. during hot reloads or race
+ * conditions).
  */
 export async function handleInteraction(
   interaction: ChatInputCommandInteraction,
@@ -70,17 +90,19 @@ async function handleHelp(interaction: ChatInputCommandInteraction) {
 
 /**
  * Sets the honeypot channel for the guild. Any message sent in this channel
- * (by a non-allowed, non-bot user) will trigger an instant ban when watching is enabled.
+ * (by a non-allowed, non-bot user) will trigger an instant ban when watching
+ * is enabled.
  */
 async function handleRoom(interaction: ChatInputCommandInteraction) {
+  if (!(await requirePermissions(interaction))) return;
   const channel = interaction.options.getChannel("channel", true);
-  const config = await loadConfig();
-  const guildConfig = getGuildConfig(config, interaction.guildId!);
 
-  guildConfig.honeypotChannelId = channel.id;
-  // Auto-enable watching when setting a honeypot channel so we can test immediately
-  guildConfig.watching = true;
-  await saveConfig(config);
+  await withConfig(async (config) => {
+    const guildConfig = getGuildConfig(config, interaction.guildId!);
+    guildConfig.honeypotChannelId = channel.id;
+    // Auto-enable watching when setting a honeypot channel so we can test immediately
+    guildConfig.watching = true;
+  });
 
   await interaction.reply({
     content: `Honeypot channel set to <#${channel.id}>. Watching is now enabled.`,
@@ -90,15 +112,17 @@ async function handleRoom(interaction: ChatInputCommandInteraction) {
 
 /**
  * Sets the log channel where ban event embeds will be posted.
- * This gives admins visibility into honeypot activity without watching the console.
+ * This gives admins visibility into honeypot activity without watching the
+ * console.
  */
 async function handleLogset(interaction: ChatInputCommandInteraction) {
+  if (!(await requirePermissions(interaction))) return;
   const channel = interaction.options.getChannel("channel", true);
-  const config = await loadConfig();
-  const guildConfig = getGuildConfig(config, interaction.guildId!);
 
-  guildConfig.logChannelId = channel.id;
-  await saveConfig(config);
+  await withConfig(async (config) => {
+    const guildConfig = getGuildConfig(config, interaction.guildId!);
+    guildConfig.logChannelId = channel.id;
+  });
 
   await interaction.reply({
     content: `Log channel set to <#${channel.id}>.`,
@@ -111,6 +135,7 @@ async function handleLogset(interaction: ChatInputCommandInteraction) {
  * channel without being banned — useful for admins testing the channel.
  */
 async function handleAllowed(interaction: ChatInputCommandInteraction) {
+  if (!(await requirePermissions(interaction))) return;
   const user = interaction.options.getUser("user", true);
   const config = await loadConfig();
   const guildConfig = getGuildConfig(config, interaction.guildId!);
@@ -124,8 +149,10 @@ async function handleAllowed(interaction: ChatInputCommandInteraction) {
     return;
   }
 
-  guildConfig.allowedUserIds.push(user.id);
-  await saveConfig(config);
+  await withConfig(async (cfg) => {
+    const gc = getGuildConfig(cfg, interaction.guildId!);
+    gc.allowedUserIds.push(user.id);
+  });
 
   await interaction.reply({
     content: `${user} has been added to the allowed list.`,
@@ -138,6 +165,7 @@ async function handleAllowed(interaction: ChatInputCommandInteraction) {
  * honeypot banning again if they post in the monitored channel.
  */
 async function handleUnallowed(interaction: ChatInputCommandInteraction) {
+  if (!(await requirePermissions(interaction))) return;
   const user = interaction.options.getUser("user", true);
   const config = await loadConfig();
   const guildConfig = getGuildConfig(config, interaction.guildId!);
@@ -151,8 +179,11 @@ async function handleUnallowed(interaction: ChatInputCommandInteraction) {
     return;
   }
 
-  guildConfig.allowedUserIds.splice(index, 1);
-  await saveConfig(config);
+  await withConfig(async (cfg) => {
+    const gc = getGuildConfig(cfg, interaction.guildId!);
+    const idx = gc.allowedUserIds.indexOf(user.id);
+    if (idx !== -1) gc.allowedUserIds.splice(idx, 1);
+  });
 
   await interaction.reply({
     content: `${user} has been removed from the allowed list.`,
@@ -165,6 +196,7 @@ async function handleUnallowed(interaction: ChatInputCommandInteraction) {
  * in the honeypot channel. Requires a honeypot channel to be set first.
  */
 async function handleWatch(interaction: ChatInputCommandInteraction) {
+  if (!(await requirePermissions(interaction))) return;
   const config = await loadConfig();
   const guildConfig = getGuildConfig(config, interaction.guildId!);
 
@@ -184,11 +216,14 @@ async function handleWatch(interaction: ChatInputCommandInteraction) {
     return;
   }
 
-  guildConfig.watching = true;
-  await saveConfig(config);
+  const channelId = guildConfig.honeypotChannelId;
+  await withConfig(async (cfg) => {
+    const gc = getGuildConfig(cfg, interaction.guildId!);
+    gc.watching = true;
+  });
 
   await interaction.reply({
-    content: `Now watching <#${guildConfig.honeypotChannelId}>.`,
+    content: `Now watching <#${channelId}>.`,
     flags: MessageFlags.Ephemeral,
   });
 }
@@ -198,6 +233,7 @@ async function handleWatch(interaction: ChatInputCommandInteraction) {
  * no longer trigger bans until /watch is used again.
  */
 async function handleUnwatch(interaction: ChatInputCommandInteraction) {
+  if (!(await requirePermissions(interaction))) return;
   const config = await loadConfig();
   const guildConfig = getGuildConfig(config, interaction.guildId!);
 
@@ -209,8 +245,10 @@ async function handleUnwatch(interaction: ChatInputCommandInteraction) {
     return;
   }
 
-  guildConfig.watching = false;
-  await saveConfig(config);
+  await withConfig(async (cfg) => {
+    const gc = getGuildConfig(cfg, interaction.guildId!);
+    gc.watching = false;
+  });
 
   await interaction.reply({
     content: "Stopped watching the honeypot channel.",

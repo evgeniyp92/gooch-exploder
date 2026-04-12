@@ -12,6 +12,13 @@ import {
 } from "discord.js";
 import { loadConfig } from "../config.js";
 
+/** Wraps content in a code block and truncates to stay within Discord's 1024-char embed field limit. */
+function sanitizeForEmbed(content: string, maxLength = 1000): string {
+  const truncated =
+    content.length > maxLength ? content.slice(0, maxLength) + "..." : content;
+  return `\`\`\`\n${truncated}\n\`\`\``;
+}
+
 /**
  * Handles incoming messages and triggers the honeypot ban if applicable.
  *
@@ -51,8 +58,7 @@ export async function handleMessage(message: Message): Promise<void> {
     // Ban the user with a reason for the audit log.
     // message.member can be null if the member left between sending and processing,
     // so we fall back to guild.members.ban() which works with just a user ID.
-    // TODO: Re-enable once testing is complete
-    // await guild.members.ban(author.id, { reason: "Honeypot triggered — suspected spammer" });
+    await guild.members.ban(author.id, { reason: "Honeypot triggered — suspected spammer" });
 
     // Delete the triggering message to keep the channel clean for the next catch
     await message.delete();
@@ -110,7 +116,7 @@ export async function handleMessage(message: Message): Promise<void> {
               value: `<#${message.channelId}>`,
               inline: true,
             },
-            { name: "Message", value: messageContent },
+            { name: "Message", value: sanitizeForEmbed(messageContent) },
           )
           .setTimestamp();
 

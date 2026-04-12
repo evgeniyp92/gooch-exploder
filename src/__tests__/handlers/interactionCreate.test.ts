@@ -9,11 +9,13 @@ import { handleInteraction } from "../../handlers/interactionCreate.js";
 const mockLoadConfig = vi.fn();
 const mockSaveConfig = vi.fn();
 const mockGetGuildConfig = vi.fn();
+const mockWithConfig = vi.fn();
 
 vi.mock("../../config.js", () => ({
   loadConfig: (...args: unknown[]) => mockLoadConfig(...args),
   saveConfig: (...args: unknown[]) => mockSaveConfig(...args),
   getGuildConfig: (...args: unknown[]) => mockGetGuildConfig(...args),
+  withConfig: (...args: unknown[]) => mockWithConfig(...args),
 }));
 
 // ─── Interaction factory ────────────────────────────────────────────────────
@@ -25,6 +27,9 @@ function createMockInteraction(commandName: string, overrides: Record<string, an
     commandName,
     guildId: "guild-123",
     reply: vi.fn(),
+    memberPermissions: {
+      has: vi.fn(() => true),
+    },
     options: {
       getChannel: vi.fn(),
       getUser: vi.fn(),
@@ -36,6 +41,12 @@ function createMockInteraction(commandName: string, overrides: Record<string, an
 beforeEach(() => {
   vi.clearAllMocks();
   mockSaveConfig.mockResolvedValue(undefined);
+  // withConfig executes the callback with the loaded config, then saves
+  mockWithConfig.mockImplementation(async (fn: (config: any) => any) => {
+    const config = await mockLoadConfig();
+    await fn(config);
+    await mockSaveConfig(config);
+  });
 });
 
 // ─── /help ──────────────────────────────────────────────────────────────────
@@ -361,5 +372,40 @@ describe("handleInteraction — error handling", () => {
     await handleInteraction(interaction);
 
     expect(interaction.reply).not.toHaveBeenCalled();
+  });
+});
+
+// ─── Permission checks ────────────────────────────────────────────────────
+
+describe("handleInteraction — permission checks", () => {
+  const configCommands = ["room", "logset", "allowed", "unallowed", "watch", "unwatch"];
+
+  for (const cmd of configCommands) {
+    it(`rejects /${cmd} when user lacks ManageGuild permission`, async () => {
+      const interaction = createMockInteraction(cmd, {
+        memberPermissions: { has: vi.fn(() => false) },
+      });
+
+      await handleInteraction(interaction);
+
+      expect(interaction.reply).toHaveBeenCalledOnce();
+      const call = interaction.reply.mock.calls[0][0];
+      expect(call.flags).toBe(MessageFlags.Ephemeral);
+      expect(call.content).toContain("Manage Server");
+      expect(mockSaveConfig).not.toHaveBeenCalled();
+    });
+  }
+
+  it("allows /help without ManageGuild permission", async () => {
+    const interaction = createMockInteraction("help", {
+      memberPermissions: { has: vi.fn(() => false) },
+    });
+
+    await handleInteraction(interaction);
+
+    expect(interaction.reply).toHaveBeenCalledOnce();
+    const call = interaction.reply.mock.calls[0][0];
+    // Help should still return the embed, not a permission denial
+    expect(call.embeds).toHaveLength(1);
   });
 });

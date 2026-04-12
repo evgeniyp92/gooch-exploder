@@ -138,12 +138,15 @@ describe("handleMessage — skip conditions", () => {
 // ─── Honeypot trigger — happy path ──────────────────────────────────────────
 
 describe("handleMessage — honeypot triggered", () => {
-  it("deletes the triggering message", async () => {
+  it("bans the user and deletes the triggering message", async () => {
     mockLoadConfig.mockResolvedValue({ "guild-123": defaultGuildConfig() });
     const message = createMockMessage();
 
     await handleMessage(message);
 
+    expect(message.guild.members.ban).toHaveBeenCalledWith("author-999", {
+      reason: "Honeypot triggered — suspected spammer",
+    });
     expect(message.delete).toHaveBeenCalledOnce();
   });
 
@@ -194,7 +197,9 @@ describe("handleMessage — honeypot triggered", () => {
     expect(idField.value).toBe("author-999");
 
     const msgField = fields.find((f: any) => f.name === "Message");
-    expect(msgField.value).toBe("buy cheap stuff");
+    expect(msgField.value).toContain("buy cheap stuff");
+    expect(msgField.value).toMatch(/^```\n/);
+    expect(msgField.value).toMatch(/\n```$/);
   });
 
   it("uses fallback text for empty message content", async () => {
@@ -205,7 +210,32 @@ describe("handleMessage — honeypot triggered", () => {
 
     const embed = message._logChannelSend.mock.calls[0][0].embeds[0].toJSON();
     const msgField = embed.fields.find((f: any) => f.name === "Message");
-    expect(msgField.value).toBe("(no text content)");
+    expect(msgField.value).toContain("(no text content)");
+  });
+
+  it("truncates long message content in log embed", async () => {
+    mockLoadConfig.mockResolvedValue({ "guild-123": defaultGuildConfig() });
+    const longContent = "x".repeat(1500);
+    const message = createMockMessage({ content: longContent });
+
+    await handleMessage(message);
+
+    const embed = message._logChannelSend.mock.calls[0][0].embeds[0].toJSON();
+    const msgField = embed.fields.find((f: any) => f.name === "Message");
+    // 1000 chars + "..." + code block delimiters
+    expect(msgField.value.length).toBeLessThanOrEqual(1024);
+    expect(msgField.value).toContain("...");
+  });
+
+  it("wraps message content in code block to prevent mention injection", async () => {
+    mockLoadConfig.mockResolvedValue({ "guild-123": defaultGuildConfig() });
+    const message = createMockMessage({ content: "@everyone hack @here" });
+
+    await handleMessage(message);
+
+    const embed = message._logChannelSend.mock.calls[0][0].embeds[0].toJSON();
+    const msgField = embed.fields.find((f: any) => f.name === "Message");
+    expect(msgField.value).toMatch(/^```\n@everyone hack @here\n```$/);
   });
 });
 
