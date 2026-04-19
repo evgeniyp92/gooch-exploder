@@ -87,7 +87,7 @@ client.on("messageCreate", handleMessage);
 
 // ─── Bot Login ──────────────────────────────────────────────────────────────
 
-// Ensure config.json exists before connecting — the bot needs a persistent
+// Ensure config.json.bak exists before connecting — the bot needs a persistent
 // config file to store per-guild settings across restarts and multiple guilds.
 await ensureConfigFile();
 

@@ -44,7 +44,7 @@ spec:
           volumeMounts:
             # Mount the PVC as a directory so atomic write-rename works (both files
             # must be on the same filesystem). CONFIG_PATH in config.ts points to
-            # ./data/config.json which resolves to /app/data/config.json.
+            # ./data/config.json.bak which resolves to /app/data/config.json.bak.
             - name: config-storage
               mountPath: /app/data
             - name: tmp

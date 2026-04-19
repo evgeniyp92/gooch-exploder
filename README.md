@@ -96,7 +96,7 @@ docker run --env-file .env gooch-exploder
 Apply the manifests in order:
 
 ```sh
-# 1. Create the PVC for config.json persistence
+# 1. Create the PVC for config.json.bak persistence
 kubectl apply -f k8s/pvc.yaml
 
 # 2. Create the sealed secret (encrypt your values first — see k8s/sealedsecret.yaml for instructions)

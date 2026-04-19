@@ -38,18 +38,18 @@ beforeEach(() => {
 // ─── ensureConfigFile ───────────────────────────────────────────────────────
 
 describe("ensureConfigFile", () => {
-  it("creates config.json with empty object when file does not exist", async () => {
+  it("creates config.json.bak with empty object when file does not exist", async () => {
     mockExists.mockResolvedValue(false);
 
     await ensureConfigFile();
 
     expect(mockWrite).toHaveBeenCalledWith(
-      "./data/config.json",
+      "./data/config.json.bak",
       JSON.stringify({}, null, 2),
     );
   });
 
-  it("does nothing when config.json already exists", async () => {
+  it("does nothing when config.json.bak already exists", async () => {
     mockExists.mockResolvedValue(true);
 
     await ensureConfigFile();
@@ -61,7 +61,7 @@ describe("ensureConfigFile", () => {
 // ─── loadConfig ─────────────────────────────────────────────────────────────
 
 describe("loadConfig", () => {
-  it("returns parsed JSON from config.json", async () => {
+  it("returns parsed JSON from config.json.bak", async () => {
     const mockConfig: Config = {
       "123": { allowedUserIds: ["456"], watching: true },
     };
@@ -98,12 +98,12 @@ describe("saveConfig", () => {
     await saveConfig(config);
 
     expect(mockWrite).toHaveBeenCalledWith(
-      "./data/config.json.tmp",
+      "./data/config.json.bak.tmp",
       JSON.stringify(config, null, 2),
     );
     expect(rename).toHaveBeenCalledWith(
-      "./data/config.json.tmp",
-      "./data/config.json",
+      "./data/config.json.bak.tmp",
+      "./data/config.json.bak",
     );
   });
 
@@ -111,7 +111,7 @@ describe("saveConfig", () => {
     await saveConfig({});
 
     expect(mockWrite).toHaveBeenCalledWith(
-      "./data/config.json.tmp",
+      "./data/config.json.bak.tmp",
       JSON.stringify({}, null, 2),
     );
   });

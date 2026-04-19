@@ -14,7 +14,7 @@ COPY --from=install /app/node_modules ./node_modules
 COPY package.json bun.lock ./
 COPY src ./src
 
-# The bot stores per-guild config in /app/config.json.
+# The bot stores per-guild config in /app/config.json.bak.
 # Mount a PVC at /app to persist this file across pod restarts.
 # (See k8s/deployment.yaml for the volume mount.)
 

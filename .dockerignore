@@ -5,7 +5,7 @@ coverage
 .gitignore
 .idea
 .DS_Store
-config.json
+config.json.bak
 k8s
 docs
 *.md

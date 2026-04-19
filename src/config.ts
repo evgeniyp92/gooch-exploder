@@ -63,7 +63,7 @@ const configMutex = new AsyncMutex();
 // ─── File I/O ───────────────────────────────────────────────────────────────
 
 /**
- * Ensures the config directory and config.json exist on disk. Called once at
+ * Ensures the config directory and config.json.bak exist on disk. Called once at
  * startup so the file is always present — important for persistence across restarts.
  */
 export async function ensureConfigFile(): Promise<void> {
@@ -75,7 +75,7 @@ export async function ensureConfigFile(): Promise<void> {
 }
 
 /**
- * Reads config.json from disk (or returns the in-memory cache if available).
+ * Reads config.json.bak from disk (or returns the in-memory cache if available).
  * The file is guaranteed to exist because ensureConfigFile() runs at startup.
  */
 export async function loadConfig(): Promise<Config> {

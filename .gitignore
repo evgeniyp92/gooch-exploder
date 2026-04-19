@@ -12,6 +12,6 @@ yarn-error.log*
 .idea/
 .env
 .DS_Store
-config.json
+config.json.bak
 coverage/
 /docs/security-findings.md
